@@ -1,0 +1,8 @@
+# Monopoly 3D — Backlog
+
+Prioritized list of future enhancements:
+
+- **[High]** **Interactive Property Selection for Chance Cards**: Let the player click any space on the 3D board when using *Eminent Domain*, *Forced Swap*, or *Acquire Deed* instead of auto-selecting.
+- **[High]** **Sound Effects & Countdown Chimes**: Web Audio API dice rolls, buying chimes, horn at stage end, and 10-second countdown ticks.
+- **[Medium]** **Multi-Property & Cash Counter-Offers**: Allow bundling multiple properties and cash in both directions in the Trade Builder.
+- **[Low]** **Local Pass-and-Play / Online Multiplayer**: Synced timers and simultaneous input for multiple human players.
