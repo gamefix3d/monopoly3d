@@ -1,4 +1,5 @@
 import './style.css';
+import { showEndgame, hideEndgame } from './endgame.js';
 import {
   BOARD_SPACES,
   COLOR_GROUPS,
@@ -63,6 +64,7 @@ const logList = document.getElementById('log-list');
 const btnPause = document.getElementById('btn-pause');
 const btnSkipStage = document.getElementById('btn-skip-stage');
 const btnReset = document.getElementById('btn-reset');
+let endgameShown = false;
 const startGoSelect = document.getElementById('start-go-select');
 const playerCountSelect = document.getElementById('player-count-select');
 
@@ -225,6 +227,24 @@ function renderAll() {
           </div>`
       )
       .join('');
+    if (!endgameShown) {
+      endgameShown = true;
+      const humanWon = scores[0].id === 0;
+      const humanRank = scores.findIndex((s) => s.id === 0) + 1;
+      showEndgame({
+        container: document.getElementById('board-section'),
+        outcome: humanWon ? 'win' : 'loss',
+        title: humanWon ? 'Monopoly Tycoon!' : `${scores[0].name} Wins`,
+        subtitle: humanWon
+          ? `You won Speed Monopoly with M${scores[0].total.toLocaleString()}!`
+          : `You finished #${humanRank} · ${scores[0].name} led with M${scores[0].total.toLocaleString()}`,
+        stats: scores.slice(0, 3).map((s, i) => ({
+          label: `#${i + 1} ${s.name}`,
+          value: `M${s.total.toLocaleString()}`,
+        })),
+        onPlayAgain: () => btnReset.click(),
+      });
+    }
   }
 
   // Standings
@@ -359,6 +379,8 @@ btnSkipStage.addEventListener('click', () => {
   renderAll();
 });
 btnReset.addEventListener('click', () => {
+  hideEndgame(document.getElementById('board-section'));
+  endgameShown = false;
   game = new MonopolySpeedGame({
     playerCount: Number(playerCountSelect.value),
     startGo: Number(startGoSelect.value),
