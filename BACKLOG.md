@@ -6,3 +6,4 @@ Prioritized list of future enhancements:
 - **[High]** **Sound Effects & Countdown Chimes**: Web Audio API dice rolls, buying chimes, horn at stage end, and 10-second countdown ticks.
 - **[Medium]** **Multi-Property & Cash Counter-Offers**: Allow bundling multiple properties and cash in both directions in the Trade Builder.
 - **[Low]** **Local Pass-and-Play / Online Multiplayer**: Synced timers and simultaneous input for multiple human players.
+- **[High]** **Online P2P (2+ humans)**: host-authoritative simultaneous rolls and deed/trade sync using the shared `p2p-core.js`/`p2p-ui.js` (see chess3d for the reference integration).
