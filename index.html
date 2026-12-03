@@ -60,8 +60,8 @@
           <p class="text-xs text-zinc-400 hidden sm:block">Space: Roll · B: Buy · P: Skip · Drag background to orbit</p>
           <div class="flex items-center gap-2 pointer-events-auto">
             <button id="btn-pause" class="btn-ghost btn-xs">⏸ Pause</button>
-            <button id="btn-skip-stage" class="btn-ghost btn-xs" title="Advance to next stage">Next Stage ⏭</button>
-            <button id="btn-reset" class="btn-ghost btn-xs">Reset</button>
+            <button data-sfx="off" id="btn-skip-stage" class="btn-ghost btn-xs" title="Advance to next stage">Next Stage ⏭</button>
+            <button data-sfx="off" id="btn-reset" class="btn-ghost btn-xs">Reset</button>
           </div>
         </div>
       </section>
@@ -85,27 +85,27 @@
               </div>
             </div>
 
-            <div id="buying-controls" class="space-y-2">
-              <button id="btn-roll" class="btn-primary w-full">🎲 Roll Die &amp; Move (Space)</button>
+            <div id="buying-controls" data-focus-keep class="space-y-2">
+              <button data-sfx="off" id="btn-roll" class="btn-primary w-full">🎲 Roll Die &amp; Move (Space)</button>
               <div id="buy-prompt" class="hidden rounded-xl bg-emerald-500/10 border border-emerald-400/30 p-2.5 space-y-2">
                 <div class="flex items-center justify-between text-xs">
                   <span id="buy-space-name" class="font-bold text-emerald-200">Boardwalk</span>
                   <span id="buy-space-group" class="mono text-[11px] text-zinc-300">Dark Blue</span>
                 </div>
                 <div class="grid grid-cols-2 gap-2">
-                  <button id="btn-buy" class="btn-primary btn-xs">Buy M1,000 (B)</button>
-                  <button id="btn-pass" class="btn-ghost btn-xs">Skip (P)</button>
+                  <button data-sfx="off" id="btn-buy" class="btn-primary btn-xs">Buy M1,000 (B)</button>
+                  <button data-sfx="off" id="btn-pass" class="btn-ghost btn-xs">Skip (P)</button>
                 </div>
               </div>
             </div>
 
             <!-- Trading Controls -->
-            <div id="trading-controls" class="hidden space-y-2.5">
+            <div id="trading-controls" data-focus-keep class="hidden space-y-2.5">
               <div id="incoming-offer" class="hidden rounded-xl bg-amber-500/15 border border-amber-400/40 p-2.5 space-y-2">
                 <p id="incoming-offer-text" class="text-xs font-medium text-amber-100"></p>
                 <div class="grid grid-cols-2 gap-2">
-                  <button id="btn-accept-offer" class="btn-primary btn-xs">Accept</button>
-                  <button id="btn-decline-offer" class="btn-ghost btn-xs">Decline</button>
+                  <button data-sfx="off" id="btn-accept-offer" class="btn-primary btn-xs">Accept</button>
+                  <button data-sfx="off" id="btn-decline-offer" class="btn-ghost btn-xs">Decline</button>
                 </div>
               </div>
 
@@ -123,7 +123,7 @@
                   <select id="trade-give" class="theme-select w-full"></select>
                   <select id="trade-take" class="theme-select w-full"></select>
                 </div>
-                <button id="btn-propose-trade" class="btn-amber w-full btn-xs">Send Trade Offer</button>
+                <button data-sfx="off" id="btn-propose-trade" class="btn-amber w-full btn-xs">Send Trade Offer</button>
               </div>
 
               <div id="chance-hand-wrap" class="space-y-1.5">
@@ -133,7 +133,7 @@
             </div>
 
             <!-- Final Results -->
-            <div id="results-panel" class="hidden space-y-2 rounded-xl bg-emerald-500/10 border border-emerald-400/30 p-3">
+            <div id="results-panel" data-focus-keep class="hidden space-y-2 rounded-xl bg-emerald-500/10 border border-emerald-400/30 p-3">
               <p id="winner-banner" class="text-sm font-extrabold text-emerald-300"></p>
               <div id="final-standings" class="space-y-1.5 text-xs"></div>
             </div>

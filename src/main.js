@@ -1,5 +1,7 @@
 import './style.css';
+import './focus.js';
 import { showEndgame, hideEndgame } from './endgame.js';
+import { sfx } from './sfx.js';
 import {
   BOARD_SPACES,
   COLOR_GROUPS,
@@ -209,6 +211,7 @@ function renderAll() {
         row.innerHTML = `<div><div class="font-semibold text-zinc-200">${card.title}</div><div class="text-[10px] text-zinc-400">${card.desc}</div></div>`;
         const useBtn = document.createElement('button');
         useBtn.className = 'btn-primary btn-xs shrink-0';
+        useBtn.dataset.sfx = 'off';
         useBtn.textContent = 'Use';
         useBtn.addEventListener('click', () => handleUseChanceCard(idx, card));
         row.appendChild(useBtn);
@@ -292,6 +295,7 @@ function handleUseChanceCard(idx, card) {
     const unowned = BOARD_SPACES.find((s) => s.type === 'property' && game.owners[s.index] === undefined);
     if (!unowned) {
       game.addLog('No unowned properties left to claim.');
+      sfx.play('error', { vol: 0.7 });
       renderAll();
       return;
     }
@@ -301,6 +305,7 @@ function handleUseChanceCard(idx, card) {
     const oppFirst = BOARD_SPACES.find((s) => s.type === 'property' && game.owners[s.index] !== undefined && game.owners[s.index] !== 0);
     if (!myFirst || !oppFirst) {
       game.addLog('Need at least 1 property of your own and 1 opponent property to swap.');
+      sfx.play('error', { vol: 0.7 });
       renderAll();
       return;
     }
@@ -309,18 +314,59 @@ function handleUseChanceCard(idx, card) {
     const oppFirst = BOARD_SPACES.find((s) => s.type === 'property' && game.owners[s.index] !== undefined && game.owners[s.index] !== 0);
     if (!oppFirst) {
       game.addLog('No opponent properties available to acquire.');
+      sfx.play('error', { vol: 0.7 });
       renderAll();
       return;
     }
     params = { takeSpaceIndex: oppFirst.index };
   }
-  game.useChanceCard(0, idx, params);
+  const res = game.useChanceCard(0, idx, params);
+  if (!res.ok) sfx.play('error', { vol: 0.7 });
+  else if (card.effect === 'forced_swap') sfx.play('whoosh');
+  else if (card.effect === 'claim_unowned' || card.effect === 'buy_from_opponent') buySfx();
+  else { sfx.play('cash'); sfx.play('chime', { delay: 0.12, vol: 0.7 }); }
   renderAll();
+}
+
+// Die settles (~0.42s), the token hops once (0.34s): tick for each square crossed, then the landing sounds.
+function rollSfx(res, { ai = false } = {}) {
+  const v = ai ? 0.35 : 1;
+  sfx.play('dice', { vol: ai ? 0.4 : 1 });
+  const steps = Math.min(res.roll, 6);
+  const span = 0.3;
+  for (let i = 0; i < steps; i++) sfx.play('tick', { vol: ai ? 0.25 : 0.6, rate: 1 + i * 0.03, delay: 0.1 + (i * span) / steps, throttleMs: 20 });
+  const land = 0.1 + span + 0.04;
+  if (res.event === 'gotojail') {
+    sfx.play('jail', { vol: v, delay: land });
+    sfx.play('bad', { vol: v * 0.7, delay: land + 0.1 });
+  } else if (res.passedGoCount > 0) {
+    sfx.play('cash', { vol: v, delay: land });
+  }
+}
+
+function buySfx(ai = false) {
+  sfx.play('buy', { vol: ai ? 0.45 : 1 });
+  if (!ai) sfx.play('coin', { delay: 0.15 });
+}
+
+// Chance cards flipped when the buying stage ends, and the stage start itself.
+function stageSfx(prevStage, res) {
+  if (!res?.changed || game.stage === prevStage) return;
+  if (game.stage === 'trading') {
+    sfx.play('turn');
+    (res.flipped || []).forEach((f, i) => {
+      sfx.play('flip', { vol: f.playerId === 0 ? 1 : 0.5, delay: 0.15 + i * 0.08 });
+      if (f.playerId === 0) sfx.play(f.kept ? 'chime' : 'cash', { delay: 0.45 });
+    });
+  } else if (game.stage === 'buying') {
+    sfx.play('turn');
+  }
 }
 
 function humanRoll() {
   const res = game.rollAndMove(0);
-  if (!res.ok) return;
+  if (!res.ok) { if (res.reason === 'pending-buy') sfx.play('error', { vol: 0.7 }); return; }
+  rollSfx(res);
   renderer.animateDie(0, res.roll);
   renderer.animateMove(0, res.to, game.players);
   renderAll();
@@ -328,11 +374,12 @@ function humanRoll() {
 
 btnRoll.addEventListener('click', humanRoll);
 btnBuy.addEventListener('click', () => {
-  game.buyCurrentProperty(0);
+  const r = game.buyCurrentProperty(0);
+  if (r.ok) buySfx(); else sfx.play('error', { vol: 0.7 });
   renderAll();
 });
 btnPass.addEventListener('click', () => {
-  game.skipCurrentProperty(0);
+  if (game.skipCurrentProperty(0).ok) sfx.play('deselect');
   renderAll();
 });
 
@@ -342,7 +389,7 @@ btnProposeTrade.addEventListener('click', () => {
   const takeIdx = tradeTake.value ? Number(tradeTake.value) : null;
   const giveCash = Number(tradeCash.value || 0);
 
-  if (takeIdx === null && giveIdx === null) return;
+  if (takeIdx === null && giveIdx === null) { sfx.play('error', { vol: 0.7 }); return; }
   const offer = {
     giveSpaces: giveIdx !== null ? [giveIdx] : [],
     takeSpaces: takeIdx !== null ? [takeIdx] : [],
@@ -351,8 +398,10 @@ btnProposeTrade.addEventListener('click', () => {
   };
 
   if (evaluateTradeForAI(game, toId, offer)) {
-    game.executeTrade(0, toId, offer);
+    if (game.executeTrade(0, toId, offer).ok) { sfx.play('chime'); sfx.play('coin', { delay: 0.12 }); }
+    else sfx.play('error', { vol: 0.7 });
   } else {
+    sfx.play('bad', { vol: 0.6 });
     game.addLog(`${game.getPlayer(toId).name} declined your trade offer.`);
   }
   renderAll();
@@ -361,11 +410,13 @@ btnProposeTrade.addEventListener('click', () => {
 btnAcceptOffer.addEventListener('click', () => {
   if (!game.pendingTradeOffer) return;
   const o = game.pendingTradeOffer;
-  game.executeTrade(o.fromId, o.toId, o);
+  if (game.executeTrade(o.fromId, o.toId, o).ok) { sfx.play('chime'); sfx.play('coin', { delay: 0.12 }); }
+  else sfx.play('error', { vol: 0.7 });
   game.pendingTradeOffer = null;
   renderAll();
 });
 btnDeclineOffer.addEventListener('click', () => {
+  sfx.play('deselect');
   game.pendingTradeOffer = null;
   renderAll();
 });
@@ -375,12 +426,14 @@ btnPause.addEventListener('click', () => {
   renderAll();
 });
 btnSkipStage.addEventListener('click', () => {
-  game.advanceStage();
+  const prev = game.stage;
+  stageSfx(prev, game.advanceStage());
   renderAll();
 });
 btnReset.addEventListener('click', () => {
   hideEndgame(document.getElementById('board-section'));
   endgameShown = false;
+  sfx.play('shuffle', { vol: 0.7 });
   game = new MonopolySpeedGame({
     playerCount: Number(playerCountSelect.value),
     startGo: Number(startGoSelect.value),
@@ -397,10 +450,11 @@ window.addEventListener('keydown', (e) => {
     e.preventDefault();
     humanRoll();
   } else if (e.key === 'b' || e.key === 'B') {
-    game.buyCurrentProperty(0);
+    if (game.buyCurrentProperty(0).ok) buySfx();
+    else sfx.play('error', { vol: 0.7 });
     renderAll();
   } else if (e.key === 'p' || e.key === 'P') {
-    game.skipCurrentProperty(0);
+    if (game.skipCurrentProperty(0).ok) sfx.play('deselect');
     renderAll();
   }
 });
@@ -432,6 +486,7 @@ btnSaveGame.addEventListener('click', () => {
     saves = {};
   }
   saves[label] = game.toJSON();
+  sfx.play('good', { vol: 0.5 });
   localStorage.setItem(SAVES_KEY, JSON.stringify(saves));
   refreshSaves();
   savedList.value = label;
@@ -446,6 +501,7 @@ savedList.addEventListener('change', () => {
     const saves = JSON.parse(localStorage.getItem(SAVES_KEY) || '{}');
     if (saves[key]) {
       game = MonopolySpeedGame.fromJSON(saves[key]);
+      sfx.play('place', { vol: 0.8 });
       renderAll();
     }
   } catch {
@@ -478,7 +534,9 @@ setInterval(() => {
   if (game.paused || game.stage === 'finished') return;
 
   const prevTime = Math.ceil(game.timeLeft);
+  const prevStage = game.stage;
   const res = game.tick(dt);
+  stageSfx(prevStage, res);
   if (res.changed || Math.ceil(game.timeLeft) !== prevTime) {
     renderAll();
   }
@@ -490,11 +548,12 @@ setInterval(() => {
       for (const p of game.players) {
         if (!p.isAI) continue;
         if (p.pendingBuySpace !== null) {
-          if (decideAIBuy(game, p.id)) game.buyCurrentProperty(p.id);
+          if (decideAIBuy(game, p.id)) { if (game.buyCurrentProperty(p.id).ok) buySfx(true); }
           else game.skipCurrentProperty(p.id);
         } else {
           const move = game.rollAndMove(p.id);
           if (move.ok) {
+            rollSfx(move, { ai: true });
             renderer.animateDie(p.id, move.roll);
             renderer.animateMove(p.id, move.to, game.players);
           }
@@ -505,10 +564,10 @@ setInterval(() => {
       const aiPlayers = game.players.filter((p) => p.isAI);
       const actor = aiPlayers[Math.floor(Math.random() * aiPlayers.length)];
       if (actor) {
-        runAITradingAction(game, actor.id);
+        if (runAITradingAction(game, actor.id)) sfx.play('coin', { vol: 0.5 });
         if (!game.pendingTradeOffer && Math.random() < 0.45) {
           const prop = findAITradeProposal(game, actor.id, 0);
-          if (prop) game.pendingTradeOffer = prop;
+          if (prop) { game.pendingTradeOffer = prop; sfx.play('turn'); }
         }
         renderAll();
       }
@@ -518,3 +577,16 @@ setInterval(() => {
 
 refreshSaves();
 renderAll();
+
+// Automation hook used by end-to-end tests (only active with ?e2e in the URL).
+if (new URLSearchParams(window.location.search).has('e2e')) {
+  window.__gf3d = { get game() { return game; }, roll: humanRoll, rollForced: (n) => {
+    const res = game.rollAndMove(0, n);
+    if (!res.ok) return res;
+    rollSfx(res);
+    renderer.animateDie(0, res.roll);
+    renderer.animateMove(0, res.to, game.players);
+    renderAll();
+    return res;
+  } };
+}
